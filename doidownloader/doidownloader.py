@@ -28,13 +28,6 @@ from .files import determine_filetype
 __version__ = "0.0.1"
 
 logger = logging.getLogger("doidownloader")
-logger.setLevel(logging.DEBUG)
-handler = logging.FileHandler("log.txt")
-handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
-logger.addHandler(handler)
-
-logger.debug("Application start")
-
 url_templates = {
     "link.springer.com": [
         "https://link.springer.com/content/pdf/{doi}.pdf",
