@@ -1,6 +1,8 @@
 import asyncio
+import logging
 import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import click
@@ -11,9 +13,9 @@ from .doidownloader import DOIDownloader, save_fulltexts_from_dois
 
 
 async def store_fulltexts(
-    dois: list[str], con: sqlite3.Connection, email: str | None
+    dois: list[str], con: sqlite3.Connection, email: str | None, data_dir: Path
 ) -> None:
-    crawl_delays = CrawlDelays("robots.txt")
+    crawl_delays = CrawlDelays(str(data_dir / "robots.txt"))
     async with DOIDownloader(crawl_delays=crawl_delays, email_address=email) as client:
         await save_fulltexts_from_dois(dois, con, client)
 
@@ -28,8 +30,14 @@ async def store_fulltexts(
     help="Plain-text file, where each line contains one DOI",
 )
 @click.option(
+    "--data-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    default=Path("."),
+    help="Directory for the database, crawl-delay cache and log.",
+)
+@click.option(
     "--database",
-    type=click.Path(),
+    type=click.Path(path_type=Path),
     default=Path("doi-fulltexts.db"),
     help="SQLite database that will store the downloaded PDFs",
 )
@@ -37,7 +45,7 @@ async def store_fulltexts(
     "--email", type=str, help="Email address, which can speed up lookups in Unpaywall"
 )
 def main(
-    dois: list[str], fh: click.File, database: click.Path, email: str | None
+    dois: list[str], fh: click.File, database: Path, email: str | None, data_dir: Path
 ) -> None:
     """DOIdownloader: You give it DOIs, it gives you the article PDFs.
     Either supply a list of DOIs as arguments, e.g.:
@@ -65,10 +73,23 @@ def main(
             file=sys.stderr,
         )
     dois = dois or [line.strip() for line in fh]  # pyright: ignore[reportGeneralTypeIssues]
-    con = sqlite3.connect(str(database))
-    prepare_tables(con)
-
-    asyncio.run(store_fulltexts(dois, con, email))
+    data_dir.mkdir(parents=True, exist_ok=True)
+    logger = logging.getLogger("doidownloader")
+    old_level = logger.level
+    with closing(logging.FileHandler(data_dir / "log.txt")) as handler:
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+        )
+        logger.setLevel(logging.DEBUG)
+        logger.addHandler(handler)
+        try:
+            logger.debug("Application start")
+            with closing(sqlite3.connect(data_dir / database)) as con:
+                prepare_tables(con)
+                asyncio.run(store_fulltexts(dois, con, email, data_dir))
+        finally:
+            logger.removeHandler(handler)
+            logger.setLevel(old_level)
 
 
 if __name__ == "__main__":

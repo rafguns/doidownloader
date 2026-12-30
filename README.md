@@ -54,6 +54,13 @@ This will download the results to a SQLite database named `doi-fulltexts.db` in 
 (You may notice that this also created a file called `robots.txt`. This is used to keep track of how long
 we should wait between calls to the same domain.)
 
+To keep the database, crawl-delay cache (`robots.txt`) and log (`log.txt`)
+together in a separate directory, run
+`python -m doidownloader --data-dir results -f dois.txt`. The CLI creates
+the directory if needed. Relative database names are resolved inside it.
+An absolute `--database` path still points to that exact file. The input
+file stays relative to the working directory.
+
 Use the CLI argument `--help` to see all possible ways of using the command-line interface.
 
 ## Advanced usage: Python
